@@ -1,4 +1,4 @@
-/* 社会医学题库 PWA 4.0.3 */
+/* 社会医学题库 PWA 4.0.4 */
 
 /* ===== 兼容层：优先补齐旧版微信 WebView 可能缺少的 API ===== */
 (function(){
@@ -360,10 +360,11 @@ function metaRowHtml(q){
     : `<span class="meta-tag extra">讲义/大纲补充 · 6版未单列</span>`;
   const src = q.source ? `<span class="src-tag src-${esc(q.source)}">${esc(q.source)}</span>` : '';
   const legacy = q.legacyId ? `<span class="meta-tag">原题 #${q.legacyId}</span>` : '';
+  const tags = Array.isArray(q.tags) ? q.tags.map(t => `<span class="meta-tag legacy-book">${esc(t)}</span>`).join('') : '';
   return `<div class="meta-row">
     <span class="badge t-${q.type}">${typeBadgeLabel(q)}</span>
     <span class="meta-tag">第${q.chapter}章 ${esc(q.chapterName)}</span>
-    ${pageTag}${src}${legacy}
+    ${tags}${pageTag}${src}${legacy}
   </div>`;
 }
 function sharedStemHtml(q){
