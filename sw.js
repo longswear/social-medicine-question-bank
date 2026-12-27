@@ -1,5 +1,5 @@
-/* 社会医学题库 PWA Service Worker v4.0.1 */
-const CACHE = 'shehui-med-pwa-4.0.1';
+/* 社会医学题库 PWA Service Worker v4.0.2 */
+const CACHE = 'shehui-med-pwa-4.0.2';
 const CORE = [
   './', './index.html', './app.js', './questions-data.js', './subjectives-data.js',
   './manifest.webmanifest', './sw.js',

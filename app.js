@@ -1,4 +1,4 @@
-/* 社会医学题库 PWA 4.0.1 */
+/* 社会医学题库 PWA 4.0.2 */
 
 /* ===== 兼容层：优先补齐旧版微信 WebView 可能缺少的 API ===== */
 (function(){
@@ -1115,7 +1115,7 @@ function renderPractice(){
     <button class="btn btn-ghost" data-act="prev-q" ${s.idx === 0 ? 'disabled' : ''}>← 上一题</button>
     <button class="btn btn-primary" data-act="next-q">${s.idx === total - 1 ? '完成练习' : '下一题 →'}</button>
   </div>
-  <div class="kbd-hint">电脑：A–H 选择答案 · ← / → 切换题目 · Enter 提交 / 下一题　|　手机：左滑下一题 · 右滑上一题（未作答也可切换）</div>`;
+  <div class="kbd-hint"><span class="hint-desktop">电脑：A–H 选择答案 · ← / → 切换题目 · Enter 提交 / 下一题</span><span class="hint-mobile">手机：左滑下一题 · 右滑上一题（未作答也可切换）</span></div>`;
 }
 
 function renderStudy(){
@@ -1772,7 +1772,7 @@ document.addEventListener('change', async e => {
 });
 
 /* 手机端左右滑动切题：左滑下一题 / 右滑上一题，不要求当前题已作答 */
-let swipeStartX = null, swipeStartY = 0, swipeStartAt = 0;
+let swipeStartX = null, swipeStartY = 0, swipeStartAt = 0, swipeSuppressClickUntil = 0;
 document.addEventListener('touchstart', e => {
   if(e.touches.length !== 1){ swipeStartX = null; return; }
   const t = e.target;
@@ -1793,11 +1793,17 @@ document.addEventListener('touchend', e => {
   if(dt > 900 || Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
   if(modalRoot.children.length) return;
   if(ui.route === 'practice'){
+    swipeSuppressClickUntil = Date.now() + 350;
     if(dx < 0) practiceNext(); else practicePrev();
   }else if(ui.route === 'mockroom'){
+    swipeSuppressClickUntil = Date.now() + 350;
     if(dx < 0) mockNext(); else mockPrev();
   }
 }, { passive:true });
+/* 滑动切题后短时间内屏蔽可能误触发的点击 */
+document.addEventListener('click', e => {
+  if(Date.now() < swipeSuppressClickUntil){ e.preventDefault(); e.stopPropagation(); }
+}, true);
 
 /* 键盘快捷键 */
 document.addEventListener('keydown', e => {
