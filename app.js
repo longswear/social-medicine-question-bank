@@ -1,4 +1,4 @@
-/* 社会医学题库 PWA 4.0.5 */
+/* 社会医学题库 PWA 4.0.6 */
 
 /* ===== 兼容层：优先补齐旧版微信 WebView 可能缺少的 API ===== */
 (function(){
@@ -564,25 +564,34 @@ function openSheet(){
   const p = isMock ? ui.paper : ui.practice;
   if(!p) return;
   const ids = p.ids;
+  let okN = 0, badN = 0, noneN = 0;
   const cells = ids.map((id, i) => {
     let cls = '';
+    const fav = isFav(id);
     if(isMock){
       const q = BY_ID[id];
       if(q.kind !== 'subjective' && (p.answers[id] || []).length) cls = 'done';
       else if(q.kind === 'subjective' && (p.texts[id] || '').trim()) cls = 'done';
     }else{
       const a = p.answers[id];
-      if(a) cls = a.ok ? 'ok' : 'bad';
+      if(a){
+        cls = a.ok ? 'ok' : 'bad';
+        if(a.ok) okN++; else badN++;
+      }else{
+        noneN++;
+      }
     }
+    if(fav) cls += ' fav';
     if(i === p.idx) cls += ' cur';
-    return `<button class="sheet-cell ${cls}" data-act="jump-q" data-idx="${i}">${i + 1}</button>`;
+    return `<button class="sheet-cell ${cls}" data-act="jump-q" data-idx="${i}" aria-label="第${i+1}题${fav?'，已收藏':''}">${i+1}${fav?'<span class="sheet-fav" aria-hidden="true">★</span>':''}</button>`;
   }).join('');
+  const favLegend = `<span><i class="lg fav">★</i>收藏</span>`;
   const legend = isMock
-    ? `<span><i class="lg done"></i>已答</span><span><i class="lg"></i>未答</span><span><i class="lg cur"></i>当前题</span>`
-    : `<span><i class="lg ok"></i>答对</span><span><i class="lg bad"></i>答错</span><span><i class="lg"></i>未答</span><span><i class="lg cur"></i>当前题</span>`;
+    ? `<span><i class="lg done"></i>已答</span><span><i class="lg"></i>未答</span><span><i class="lg cur"></i>当前题</span>${favLegend}`
+    : `<span><i class="lg ok"></i>答对</span><span><i class="lg bad"></i>答错</span><span><i class="lg"></i>未答</span><span><i class="lg cur"></i>当前题</span>${favLegend}`;
   const summary = isMock
     ? `已答 <b>${mockAnsweredCount(p)}</b> / ${p.count} 题`
-    : `已答 <b>${Object.keys(p.answers).length}</b> / ${p.ids.length} 题`;
+    : `答对 <b class="ok">${okN}</b> · 答错 <b class="bad">${badN}</b> · 未答 <b class="none">${noneN}</b> · 共 ${p.ids.length} 题`;
   openModal(`
     <div class="modal-head"><h3>答题卡</h3><button class="icon-btn" data-act="close-modal" aria-label="关闭">✕</button></div>
     <div class="modal-body">
@@ -620,9 +629,11 @@ function openChapterSheet(chapter){
       else if(r && r.last === 'wrong') st = 'bad';
     }
     if(st === 'ok') okN++; else if(st === 'bad') badN++; else noneN++;
+    const fav = isFav(id);
     let cls = st;
+    if(fav) cls += ' fav';
     if(active && i === active.idx) cls += ' cur';
-    return `<button class="sheet-cell ${cls}" data-act="chapter-jump" data-chapter="${c.no}" data-idx="${i}" aria-label="第${i + 1}题">${i + 1}</button>`;
+    return `<button class="sheet-cell ${cls}" data-act="chapter-jump" data-chapter="${c.no}" data-idx="${i}" aria-label="第${i + 1}题${fav?'，已收藏':''}">${i + 1}${fav?'<span class="sheet-fav" aria-hidden="true">★</span>':''}</button>`;
   }).join('');
   const curIdx = active && active.idx < ids.length ? active.idx : -1;
   const continueBtn = curIdx >= 0
@@ -633,7 +644,7 @@ function openChapterSheet(chapter){
     <div class="modal-body chapter-sheet-modal">
       <div class="sheet-summary">答对 <b class="ok">${okN}</b> · 答错 <b class="bad">${badN}</b> · 未做 <b class="none">${noneN}</b> · 共 ${ids.length} 题</div>
       <div class="sheet-grid">${cells}</div>
-      <div class="sheet-legend"><span><i class="lg ok"></i>已做对</span><span><i class="lg bad"></i>已做错</span><span><i class="lg"></i>未做</span><span><i class="lg cur"></i>当前题</span></div>
+      <div class="sheet-legend"><span><i class="lg ok"></i>已做对</span><span><i class="lg bad"></i>已做错</span><span><i class="lg"></i>未做</span><span><i class="lg cur"></i>当前题</span><span><i class="lg fav">★</i>收藏</span></div>
       <div class="sheet-actions">${continueBtn}<span class="muted">点任意题号，直接从该题开始或继续</span></div>
     </div>`);
 }
