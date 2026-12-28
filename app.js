@@ -1,4 +1,4 @@
-/* 社会医学题库 PWA 4.0.4 */
+/* 社会医学题库 PWA 4.0.5 */
 
 /* ===== 兼容层：优先补齐旧版微信 WebView 可能缺少的 API ===== */
 (function(){
@@ -591,6 +591,72 @@ function openSheet(){
       <div class="sheet-legend">${legend}</div>
     </div>`);
 }
+function chapterQuestionIds(chapter){
+  return QUESTIONS.filter(q => String(q.chapter) === String(chapter)).map(q => q.id);
+}
+function chapterActiveSession(chapter){
+  const s = ui.practice;
+  if(!s || s.finished) return null;
+  if(String(s.chapter || 'ALL') !== String(chapter)) return null;
+  const ids = chapterQuestionIds(chapter);
+  if(!Array.isArray(s.ids) || s.ids.length !== ids.length) return null;
+  for(let i = 0; i < ids.length; i++){ if(s.ids[i] !== ids[i]) return null; }
+  return s;
+}
+function openChapterSheet(chapter){
+  const c = CHAPTERS.find(x => String(x.no) === String(chapter));
+  if(!c) return;
+  const ids = chapterQuestionIds(chapter);
+  if(!ids.length){ toast('本章暂无题目'); return; }
+  const active = chapterActiveSession(chapter);
+  let okN = 0, badN = 0, noneN = 0;
+  const cells = ids.map((id, i) => {
+    let st = '';
+    const a = active && active.answers ? active.answers[id] : null;
+    if(a) st = a.ok ? 'ok' : 'bad';
+    else {
+      const r = store.records[id];
+      if(r && r.last === 'right') st = 'ok';
+      else if(r && r.last === 'wrong') st = 'bad';
+    }
+    if(st === 'ok') okN++; else if(st === 'bad') badN++; else noneN++;
+    let cls = st;
+    if(active && i === active.idx) cls += ' cur';
+    return `<button class="sheet-cell ${cls}" data-act="chapter-jump" data-chapter="${c.no}" data-idx="${i}" aria-label="第${i + 1}题">${i + 1}</button>`;
+  }).join('');
+  const curIdx = active && active.idx < ids.length ? active.idx : -1;
+  const continueBtn = curIdx >= 0
+    ? `<button class="btn btn-primary" data-act="chapter-jump" data-chapter="${c.no}" data-idx="${curIdx}">继续上次 · 第 ${curIdx + 1} 题</button>`
+    : '';
+  openModal(`
+    <div class="modal-head"><h3>第${c.no}章 ${esc(c.name)} · 答题卡</h3><button class="icon-btn" data-act="close-modal" aria-label="关闭">✕</button></div>
+    <div class="modal-body chapter-sheet-modal">
+      <div class="sheet-summary">答对 <b class="ok">${okN}</b> · 答错 <b class="bad">${badN}</b> · 未做 <b class="none">${noneN}</b> · 共 ${ids.length} 题</div>
+      <div class="sheet-grid">${cells}</div>
+      <div class="sheet-legend"><span><i class="lg ok"></i>已做对</span><span><i class="lg bad"></i>已做错</span><span><i class="lg"></i>未做</span><span><i class="lg cur"></i>当前题</span></div>
+      <div class="sheet-actions">${continueBtn}<span class="muted">点任意题号，直接从该题开始或继续</span></div>
+    </div>`);
+}
+function chapterJump(chapter, idx){
+  const c = CHAPTERS.find(x => String(x.no) === String(chapter));
+  if(!c) return;
+  const ids = chapterQuestionIds(chapter);
+  if(isNaN(idx) || idx < 0 || idx >= ids.length) return;
+  let s = chapterActiveSession(chapter);
+  if(s){
+    s.idx = idx; s.pending = [];
+  }else{
+    s = {
+      mode:'order', type:'ALL', chapter:c.no, title:`第${c.no}章 ${c.name}`, ids:ids.slice(),
+      idx, answers:{}, revealed:{}, pending:[], startedAt:Date.now(), finished:false
+    };
+    ui.practice = s;
+  }
+  store.activeSession = s; save();
+  closeModal();
+  go('practice');
+  if(ui.route === 'practice'){ render(false); window.scrollTo(0, 0); }
+}
 function jumpQuestion(idx){
   const isMock = ui.route === 'mockroom';
   const p = isMock ? ui.paper : ui.practice;
@@ -989,7 +1055,7 @@ function renderHome(){
         <span class="cbar"><span style="width:${pct}%"></span></span>
       </button>`;
     }).join('');
-    return `<div class="section-head"><h2>按章节练习</h2><span class="muted">共 ${CHAPTERS.length} 章 · 点击直接刷本章题目</span></div><section class="chapter-list">${rows}</section>`;
+    return `<div class="section-head"><h2>按章节练习</h2><span class="muted">共 ${CHAPTERS.length} 章 · 点击章节先看本章答题卡</span></div><section class="chapter-list">${rows}</section>`;
   })()}
 
   <footer class="foot-note">
@@ -1533,6 +1599,7 @@ document.addEventListener('click', async e => {
       if(chapter !== 'ALL'){
         const c = CHAPTERS.find(x => String(x.no) === String(chapter));
         title = (c ? `第${c.no}章 ${c.name}` : '章节练习') + (mode === 'random' ? ' · 随机' : '');
+        if(mode !== 'random'){ openChapterSheet(chapter); break; }
       }
       startPractice({ mode, type, chapter, shuffle: mode === 'random', title });
       break;
@@ -1573,6 +1640,7 @@ document.addEventListener('click', async e => {
       if(ui.route === 'mockroom') mockPrev(); else practicePrev();
       break;
     case 'open-sheet': openSheet(); break;
+    case 'chapter-jump': chapterJump(Number(el.dataset.chapter), Number(el.dataset.idx)); break;
     case 'jump-q': jumpQuestion(Number(el.dataset.idx)); break;
     case 'toggle-fav': if(id != null){ toggleFav(id); } break;
     case 'toggle-detail': {
