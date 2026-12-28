@@ -1,4 +1,4 @@
-/* 社会医学题库 PWA 4.0.6 */
+/* 社会医学题库 PWA 4.0.7 */
 
 /* ===== 兼容层：优先补齐旧版微信 WebView 可能缺少的 API ===== */
 (function(){
@@ -576,10 +576,14 @@ function openSheet(){
       const a = p.answers[id];
       if(a){
         cls = a.ok ? 'ok' : 'bad';
-        if(a.ok) okN++; else badN++;
       }else{
-        noneN++;
+        const r = store.records[id];
+        if(r && r.last === 'right') cls = 'ok';
+        else if(r && r.last === 'wrong') cls = 'bad';
       }
+      if(cls === 'ok') okN++;
+      else if(cls === 'bad') badN++;
+      else noneN++;
     }
     if(fav) cls += ' fav';
     if(i === p.idx) cls += ' cur';
@@ -1989,7 +1993,9 @@ function pwaRegisterSW(){
   const okProto = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if(!okProto) return;
   const reg = () => {
-    navigator.serviceWorker.register('./sw.js', { scope:'./' }).catch(err => {
+    navigator.serviceWorker.register('./sw.js', { scope:'./', updateViaCache:'none' }).then(reg => {
+      try{ reg.update(); }catch(err){}
+    }).catch(err => {
       console.warn('Service Worker 注册失败', err);
     });
   };
